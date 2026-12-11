@@ -4,6 +4,7 @@ using LGSTrayPrimitives;
 using Microsoft.Extensions.Options;
 using System;
 using System.ComponentModel;
+using System.Windows;
 using System.Windows.Controls;
 
 namespace LGSTrayUI
@@ -89,6 +90,8 @@ namespace LGSTrayUI
 
             if (!appSettings.UI.EnableRichToolTips)
                 taskbarIcon.TrayToolTip = null;
+            else if (taskbarIcon.TrayToolTipResolved is { } toolTip)
+                toolTip.Opened += ToolTip_Opened;
 
             AddRef();
 
@@ -124,6 +127,29 @@ namespace LGSTrayUI
             else if (e.PropertyName is nameof(LogiDevice.BatteryPercentage) or nameof(LogiDevice.PowerSupplyStatus))
             {
                 DrawBatteryIcon();
+            }
+        }
+        
+        // The notifyicon library can open the tooltip at the top-left of the screen when the
+        // shell sends the popup message without a valid cursor position (WPF's tracked mouse
+        // position is stale over the tray). No tray icon lives in that corner, so a tooltip
+        // there is always the phantom one: close it, the next hover reopens it in place.
+        private static void ToolTip_Opened(object? sender, RoutedEventArgs e)
+        {
+            if (sender is not ToolTip toolTip || !toolTip.IsOpen)
+                return;
+
+            try
+            {
+                Point screen = toolTip.PointToScreen(new Point(0, 0));
+                if (screen.X is > -50 and < 200 && screen.Y is > -50 and < 200)
+                {
+                    toolTip.IsOpen = false;
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                // not connected to a presentation source; nothing to position
             }
         }
 
